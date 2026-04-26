@@ -27,7 +27,8 @@
             animation: spin-slow 30s linear infinite;
             z-index: 0;
             will-change: transform;
-            filter: drop-shadow(0 0 20px rgba(253, 224, 71, 0.8));
+            /* PERBAIKAN LAG APK: Ganti drop-shadow dengan text-shadow yang sangat ringan */
+            text-shadow: 0 0 20px rgba(253, 224, 71, 0.8);
         }
         @keyframes spin-slow { 100% { transform: rotate(360deg); } }
 
@@ -155,10 +156,10 @@
         /* Animasi diubah agar awan bergerak dari kiri ke kanan */
         @keyframes drift { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 
-        /* Efek 3D untuk Icon/Emoji */
+        /* PERBAIKAN LAG APK: Mengganti filter dengan text-shadow untuk Efek 3D Emoji */
         .emoji-3d {
             display: inline-block;
-            filter: drop-shadow(4px 6px 5px rgba(0, 0, 0, 0.35)) drop-shadow(0px -2px 2px rgba(255, 255, 255, 0.6));
+            text-shadow: 4px 6px 5px rgba(0, 0, 0, 0.35), 0px -2px 2px rgba(255, 255, 255, 0.6);
             transform: translateZ(0); /* Hardware acceleration */
         }
 
@@ -261,7 +262,7 @@
     <div id="screen-levelup" class="screen bg-black/30 backdrop-blur-md">
         <div class="glass-panel bg-white/90 p-12 rounded-[4rem] flex flex-col items-center text-center max-w-md w-[90%] border-8 border-yellow-400">
             <h2 class="text-5xl font-black text-yellow-500 mb-4 animate-bounce">HEBAT!</h2>
-            <div class="text-9xl mb-8 animate-pop">🌟</div>
+            <div class="text-9xl mb-8 animate-pop emoji-3d">🌟</div>
             <p class="text-2xl font-bold text-gray-600 mb-8" id="level-up-text">Level Selesai!</p>
             <button onclick="nextLevel()" class="toy-button bg-yellow-400 text-yellow-900 text-3xl py-5 px-12 rounded-full font-black border-4 border-white">
                 LANJUT
@@ -323,17 +324,35 @@
         const bgm = document.getElementById('bgm');
         bgm.volume = 0.12; // Volume dikecilkan sekitar 50% agar VO lebih jelas
 
+        // PERBAIKAN VO APK: Pancing load suara Android saat script dimulai
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = () => synth.getVoices();
+        }
+
         function bicara(teks) {
             if (isMuted) return;
+            
+            // PERBAIKAN VO APK: Paksa stop jika tersangkut di memori WebView
             if (synth.speaking) synth.cancel();
+            
             const suara = new SpeechSynthesisUtterance(teks);
             suara.lang = 'id-ID';
             suara.pitch = 1.4; 
             suara.rate = 0.85; 
+            suara.volume = 1; // Paksa volume maksimal untuk utterance
+            
             const voices = synth.getVoices();
             const idVoice = voices.find(v => v.lang.includes('id'));
-            if(idVoice) suara.voice = idVoice;
+            if(idVoice) {
+                suara.voice = idVoice;
+            }
+
             synth.speak(suara);
+
+            // PERBAIKAN VO APK: Paksa resume mesin jika statusnya terhenti oleh WebView
+            if (synth.paused) {
+                synth.resume();
+            }
         }
 
         // SFX Generator (Synthesizer)
@@ -390,7 +409,8 @@
         window.addEventListener('resize', resizeCanvas);
         resizeCanvas();
 
-        function spawnConfetti(x, y, count=30) {
+        // PERBAIKAN LAG APK: Count partikel dikurangi agar kanvas tidak membuat CPU panas
+        function spawnConfetti(x, y, count=15) {
             for(let i=0; i<count; i++) {
                 particles.push({
                     x: x, y: y,
@@ -557,9 +577,9 @@
                 playSfx('benar');
                 element.classList.add('benar');
                 
-                // Panggil partikel tepat di posisi tombol
+                // Panggil partikel tepat di posisi tombol (dikurangi untuk APK)
                 const rect = element.getBoundingClientRect();
-                spawnConfetti(rect.left + rect.width/2, rect.top + rect.height/2, 50);
+                spawnConfetti(rect.left + rect.width/2, rect.top + rect.height/2, 20);
 
                 const kalimatPujian = ['Hebat!', 'Pintar sekali!', 'Wah, kamu benar!', 'Luar biasa!'];
                 bicara(kalimatPujian[Math.floor(Math.random() * kalimatPujian.length)]);
@@ -597,7 +617,7 @@
                 playSfx('level');
                 document.getElementById('hud-bottom').style.display = 'none'; // Sembunyikan HUD saat tamat
                 pindahScreen('screen-trophy');
-                spawnConfetti(window.innerWidth/2, window.innerHeight/2, 200);
+                spawnConfetti(window.innerWidth/2, window.innerHeight/2, 80); // Dikurangi dari 200
                 bicara("Selamat! Kamu sangat pintar! Semua pertanyaan sudah dijawab. Ini piala emas untukmu!");
                 localStorage.removeItem('misiHebatSave'); // Reset save data setelah tamat
             } else {
@@ -607,7 +627,7 @@
                 soalTerjawab = 0;
                 document.getElementById('level-up-text').innerText = `Kamu hebat! Siap untuk Level ${levelSekarang}?`;
                 pindahScreen('screen-levelup');
-                spawnConfetti(window.innerWidth/2, window.innerHeight/2, 100);
+                spawnConfetti(window.innerWidth/2, window.innerHeight/2, 50); // Dikurangi dari 100
                 bicara(`Level selesai! Kamu mendapatkan bintang. Ayo lanjut ke level ${levelSekarang}.`);
             }
         }
